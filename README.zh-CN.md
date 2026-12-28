@@ -1,8 +1,10 @@
-# CHARMM-GUI Codex 插件
+# Charmm-GUI-mcp
 
 [English](README.md)
 
-这是一个非官方 Codex 插件，可提交 CHARMM-GUI Quick Bilayer 作业、按作业 ID 查询进度，以及下载模拟输入归档。支持原生 Windows 和 WSL，能在建膜前后生成离线膜预览。
+CHARMM-GUI 是基于 CHARMM（Chemistry at Harvard Macromolecular Mechanics，哈佛大分子力学化学）的网页图形用户界面，用于简化分子动力学模拟体系和输入文件的准备。 [CHARMM-GUI 官网](https://www.charmm-gui.org/)
+
+本项目是一个非官方的本地 MCP 服务，通过 CHARMM-GUI Quick Bilayer API 建膜、查进度和下载结果。支持原生 Windows 和 WSL，可接入 Codex、Claude Code、Cursor、GitHub Copilot 及其他支持本地 stdio MCP 的 Agent。
 
 ## 功能
 
@@ -11,23 +13,40 @@
 - 提交前显示示意膜平面。下载后自动生成交互式 HTML 和 PNG，PNG 包含侧视图、上下叶俯视图及每叶脂质数。
 - HTML 可离线打开，支持旋转、缩放、切换上下叶，以及查看单个头基的信息。
 
-## 安装
+## 准备环境和登录
 
-需要 Codex CLI、Node.js 18+、Python 3.8+ 和 CHARMM-GUI 账号。使用原生 Windows 时打开 PowerShell。使用 WSL 时开启 Windows 互操作，并在 WSL 终端运行。安装和使用应在同一个 Codex 执行环境中进行。
+需要 Node.js 18+、Python 3.8+ 和 CHARMM-GUI 账号。原生 Windows 使用 PowerShell，WSL 需要开启 Windows 互操作。请在 Agent 实际运行的环境里配置。
 
-从 [GitHub Releases](https://github.com/makabaka007x/charmm-gui-codex/releases/latest) 下载并解压安装包，或克隆本仓库。进入含 `install.cjs` 的目录后运行：
+克隆本仓库，或从 [GitHub Releases](https://github.com/makabaka007x/Charmm-GUI-mcp/releases/latest) 下载并解压 Windows 和 WSL 安装包。在仓库根目录或解压后的目录运行：
 
 ```text
-node install.cjs
 node charmm-gui/skills/charmm-gui/scripts/launch.cjs login
 node charmm-gui/skills/charmm-gui/scripts/launch.cjs session
 ```
 
-在终端中输入 CHARMM-GUI 邮箱和密码，密码输入时不会显示。用于自动续登的凭据在本机由 Windows DPAPI 保护。Windows 和 WSL 各自保存登录状态。`session` 成功时返回 `"authenticated": true`。在对应环境运行 `logout` 可清除保存的登录。
+在终端输入账号凭据。用于续登的本地凭据由 Windows DPAPI 保护。同一用户在同一运行环境下，可在多个 Agent 之间复用登录。Windows 和 WSL 各自保存登录状态。`session` 返回 `"authenticated": true` 表示验证通过。用同一个启动器运行 `logout` 可清除当前环境的登录。
 
-在 Codex 中打开新会话并选择 **CHARMM-GUI**。如果以前通过 `codex plugin marketplace add` 安装过旧版，先运行 `codex plugin marketplace remove charmm-gui-local` 移除旧的插件源，再安装新版。
+WSL 的 PNG 导出需要 Pillow。如需安装，确认 Python 中有 `pip`，再用启动器运行 `setup-preview`。原生 Windows 通过 Windows PowerShell 调用系统绘图功能导出 PNG。
 
-WSL 的 PNG 导出使用 Pillow，安装器会尝试准备这个依赖。如果失败，确认当前 Python 有 `pip`，再运行 `node charmm-gui/skills/charmm-gui/scripts/launch.cjs setup-preview`。原生 Windows 使用 Windows PowerShell 和系统绘图功能导出 PNG。
+## 接入不同 Agent
+
+**Codex 插件。** 确认终端能运行 Codex CLI，然后运行 `node install.cjs`。在 Codex 新会话中选择 **CHARMM-GUI**。安装器也会尝试准备 PNG 依赖。如果曾通过 `codex plugin marketplace add` 注册过旧插件源，先运行 `codex plugin marketplace remove charmm-gui-local` 再安装。
+
+**Claude Code、Cursor 或其他 stdio MCP 客户端。** 生成包含本机绝对路径的 JSON 配置：
+
+```text
+node charmm-gui/skills/charmm-gui/scripts/launch.cjs config
+```
+
+| 客户端 | 配置位置 |
+| --- | --- |
+| Claude Code | 将生成的条目合并到项目根目录 `.mcp.json` 的 `mcpServers` 对象。按提示授权后，用 `/mcp` 查看连接。 [Claude Code 文档](https://code.claude.com/docs/en/mcp) |
+| Cursor | 合并到项目的 `.cursor/mcp.json`，或用户主目录下的 `.cursor/mcp.json`。 [Cursor 文档](https://cursor.com/guides/coding-agent-mcp) |
+| 其他本地 MCP 客户端 | 使用客户端的 stdio 配置格式。命令是 `node`，两个参数依次为生成的启动器绝对路径和 `serve`。 |
+
+**GitHub Copilot（VS Code 或 CLI）。** 用 `config copilot` 生成包含工具列表的配置，合并到 Copilot Global（`$COPILOT_HOME/mcp-config.json` 或 `~/.copilot/mcp-config.json`），也可在支持时使用工作区根目录的 `.mcp.json`。旧版 VS Code 若通过 `.vscode/mcp.json` 管理 MCP，用 `config vscode` 生成以 `servers` 为顶层键的配置。 [VS Code MCP 配置文档](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) · [Copilot CLI 文档](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
+
+合并配置时保留已有的服务条目。在与 Agent 一致的 Windows 或 WSL 环境中生成路径。连接后，可让 Agent 调用 `session_status` 检查登录。还可调用 `submit_bilayer`、`job_status`、`download_job`、`prepare_membrane_preview` 和 `prepare_membrane_result`。
 
 ## 使用示例
 
@@ -48,7 +67,7 @@ node charmm-gui/skills/charmm-gui/scripts/launch.cjs membrane-result \
   "/mnt/d/MD/charmm-gui-job.tgz" "/mnt/d/MD/previews" POPC
 ```
 
-示意图用网格点表示膜平面。实际膜图中每个点代表一个脂质，用磷脂的 P 原子或甾醇的 O3 原子定位。上下叶计数与拓扑交叉核对，归档含建膜阶段的每叶计数时也会一并核对。当前支持位于正交盒中央、膜法向沿 Z 轴的平面双层。原始归档和 GROMACS 文件保持原样。
+示意图用网格点表示膜平面。实际膜图中每个点代表一个脂质，用磷脂的 P 原子或甾醇的 O3 原子定位。脂质总数与拓扑交叉核对。归档包含建膜阶段的每叶计数时，也会分别核对上下叶。当前支持位于正交盒中央、膜法向沿 Z 轴的平面双层。原始归档和 GROMACS 文件保持原样。
 
 含蛋白体系先在 CHARMM-GUI 网页上准备结构，再提供 PDB Reader 的作业 ID。若涉及支持的翻译后修饰，也在该步骤提前准备。
 

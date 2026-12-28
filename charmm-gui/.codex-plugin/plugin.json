@@ -1,12 +1,12 @@
 {
   "name": "charmm-gui",
-  "version": "0.4.2",
-  "description": "Run CHARMM-GUI Quick Bilayer and manage its jobs from local Codex.",
+  "version": "0.5.0",
+  "description": "Local MCP server for CHARMM-GUI Quick Bilayer jobs and offline membrane previews.",
   "homepage": "https://charmm-gui.org/",
   "interface": {
     "displayName": "CHARMM-GUI",
     "shortDescription": "Build and download MD systems",
-    "longDescription": "Build Quick Bilayer systems, check jobs, and download simulation inputs in Codex on native Windows or WSL. Preview membrane plans and verified leaflet counts with offline HTML and PNG.",
+    "longDescription": "Build Quick Bilayer systems, check jobs, and download simulation inputs from local MCP agents on Windows or WSL. Preview membrane plans and verified leaflet counts with offline HTML and PNG.",
     "category": "Scientific Research",
     "capabilities": [
       "Interactive",

@@ -1,8 +1,10 @@
-# CHARMM-GUI for Codex
+# Charmm-GUI-mcp
 
 [简体中文](README.zh-CN.md)
 
-An unofficial Codex plugin for submitting CHARMM-GUI Quick Bilayer jobs, checking their status, and downloading simulation input archives. It runs in native Windows or WSL and can generate offline membrane previews before and after a build.
+CHARMM-GUI is a web-based graphical interface built around CHARMM (Chemistry at Harvard Macromolecular Mechanics). It simplifies the preparation of molecular systems and input files for molecular dynamics simulations. [CHARMM-GUI](https://www.charmm-gui.org/)
+
+This unofficial local MCP server connects agents to the CHARMM-GUI Quick Bilayer API on native Windows and WSL. Use it with Codex, Claude Code, Cursor, GitHub Copilot, or another client that supports local MCP over standard input and output (stdio).
 
 ## Features
 
@@ -11,23 +13,40 @@ An unofficial Codex plugin for submitting CHARMM-GUI Quick Bilayer jobs, checkin
 - Preview schematic leaflet planes before submission. After download, generate an interactive HTML view and a PNG with the side view, two top views, and lipid counts by leaflet.
 - View the HTML offline. Rotate or zoom, toggle the upper and lower leaflets, and inspect individual headgroup markers.
 
-## Install
+## Set up and sign in
 
-Requirements: Codex CLI, Node.js 18+, Python 3.8+, and a CHARMM-GUI account. Use PowerShell for native Windows, or a WSL terminal with Windows interop enabled. Run the commands in the same environment where you use Codex.
+Install Node.js 18+ and Python 3.8+ and have a CHARMM-GUI account ready. Use PowerShell on native Windows or a WSL terminal with Windows interop enabled. Run setup in the environment where your agent will execute.
 
-Download and extract the ZIP installer from [GitHub Releases](https://github.com/makabaka007x/charmm-gui-codex/releases/latest), or clone this repository. From the folder containing `install.cjs`, run:
+Clone this repository or extract the Windows and WSL package from [GitHub Releases](https://github.com/makabaka007x/Charmm-GUI-mcp/releases/latest). From the repository or extracted package root, run:
 
 ```text
-node install.cjs
 node charmm-gui/skills/charmm-gui/scripts/launch.cjs login
 node charmm-gui/skills/charmm-gui/scripts/launch.cjs session
 ```
 
-Enter your CHARMM-GUI email and password at the terminal prompt. The password is hidden while you type. Windows DPAPI protects the local credentials used to renew the API session. Windows and WSL store login state separately. `session` should return `"authenticated": true`. Use `logout` in the same terminal to remove that environment's saved login.
+Enter credentials at the terminal prompt. Windows DPAPI protects the local credentials used to renew the API session. Agents running under the same user in the same environment share the saved login. Windows and WSL store their sessions separately. The check returns `"authenticated": true` on success. Run the launcher with `logout` to clear that environment's login.
 
-Open a new Codex conversation and select **CHARMM-GUI**. If you installed an older build using `codex plugin marketplace add`, remove the old source with `codex plugin marketplace remove charmm-gui-local` before running the new installer.
+On WSL, run the launcher with `setup-preview` if you need to install Pillow for PNG export. This command uses Python's `pip`. Native Windows uses Windows PowerShell and system drawing for PNG export.
 
-On WSL, PNG export uses Pillow. The installer attempts to set it up. If setup needs to be retried, make sure Python's `pip` is available, then run `node charmm-gui/skills/charmm-gui/scripts/launch.cjs setup-preview`. Native Windows uses Windows PowerShell and system drawing for PNG export.
+## Connect your agent
+
+**Codex plugin.** Run `node install.cjs` with the Codex CLI on your PATH. Then open a new Codex conversation and select **CHARMM-GUI**. The installer also prepares PNG dependencies. If an older installation registered a marketplace via `codex plugin marketplace add`, remove that old source with `codex plugin marketplace remove charmm-gui-local` before installing.
+
+**Claude Code, Cursor, or another stdio MCP client.** Generate JSON with the absolute launcher path for your operating environment:
+
+```text
+node charmm-gui/skills/charmm-gui/scripts/launch.cjs config
+```
+
+| Client | Where to add the generated entry |
+| --- | --- |
+| Claude Code | Merge the entry into your project's root `.mcp.json` under `mcpServers`. Approve the server when prompted and check it with `/mcp`. [Claude Code MCP docs](https://code.claude.com/docs/en/mcp) |
+| Cursor | Merge it into the project's `.cursor/mcp.json` or the user-level `.cursor/mcp.json` in your home directory. [Cursor MCP guide](https://cursor.com/guides/coding-agent-mcp) |
+| Other local MCP clients | Use command `node` with two arguments, the generated absolute launcher path and `serve`. Use the client's stdio configuration format. |
+
+**GitHub Copilot (VS Code or CLI).** Run the config command with `config copilot` to include its tools list. Merge the entry into Copilot Global (`$COPILOT_HOME/mcp-config.json` or `~/.copilot/mcp-config.json`) or the workspace root `.mcp.json` where supported. For older editor-managed VS Code configurations that use `.vscode/mcp.json`, use `config vscode` for the top-level `servers` format. [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) · [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
+
+Keep existing server entries when merging. Generate the configuration in Windows or WSL to match the agent's runtime. To check a connection, ask your agent to call `session_status`. The MCP server also provides `submit_bilayer`, `job_status`, `download_job`, `prepare_membrane_preview`, and `prepare_membrane_result`.
 
 ## Example workflows
 
@@ -48,7 +67,7 @@ node charmm-gui/skills/charmm-gui/scripts/launch.cjs membrane-result \
   "/mnt/d/MD/charmm-gui-job.tgz" "/mnt/d/MD/previews" POPC
 ```
 
-The schematic uses guide points. An assembled preview uses one marker per lipid, at the phospholipid phosphorus or sterol O3 atom. Upper and lower leaflet totals are checked against the topology and, when available, the builder's leaflet totals. This analysis supports planar bilayers centered in an orthorhombic box with the membrane normal along Z. The simulation archive and GROMACS files are kept intact.
+The schematic uses guide points. An assembled preview uses one marker per lipid, at the phospholipid phosphorus or sterol O3 atom. Lipid totals are checked against the topology. Leaflet totals are also compared with the builder's counts when available. This analysis supports planar bilayers centered in an orthorhombic box with the membrane normal along Z. The simulation archive and GROMACS files are kept intact.
 
 For protein-containing systems, prepare the structure on the CHARMM-GUI website and supply its PDB Reader job ID. Prepare supported post-translational modifications in that upstream step.
 

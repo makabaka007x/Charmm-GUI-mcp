@@ -3,6 +3,20 @@ const path = require("node:path");
 
 const windows = process.platform === "win32";
 const script = path.join(__dirname, "charmm_gui.py");
+// Print a portable entry with an absolute path for the current agent host.
+if (process.argv[2] === "config") {
+  const format = process.argv[3] || "mcp";
+  if (!["mcp", "copilot", "vscode"].includes(format) || process.argv.length > 4) {
+    console.error("Usage: node launch.cjs config [mcp|copilot|vscode]");
+    process.exit(2);
+  }
+  const server = { type: "stdio", command: "node", args: [__filename, "serve"] };
+  if (format === "copilot") server.tools = ["*"];
+  const key = format === "vscode" ? "servers" : "mcpServers";
+  console.log(JSON.stringify({ [key]: { "charmm-gui": server } }, null, 2));
+  process.exit(0);
+}
+
 const pythonCandidates = windows
   ? [["py.exe", "-3"], ["python.exe"]]
   : [["python3"]];

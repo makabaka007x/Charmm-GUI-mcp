@@ -289,7 +289,10 @@ TOOLS = {
     "session_status": tool("Verify the saved CHARMM-GUI login.", session_status),
     "job_status": tool("Check a CHARMM-GUI job by its ID.", job_status, {"jobid": STRING}, ("jobid",)),
     "submit_bilayer": tool(
-        "Submit Quick Bilayer with either a PDB Reader job ID or membrane_only and a preset or both leaflet ratios. By default protein jobs are cloned and FF-Converter is enabled.",
+        "Submit a Quick Bilayer job. Set membrane_only=true for a pure membrane or "
+        "provide a PDB Reader jobid for a protein. Use membtype or both upper and lower "
+        "ratios such as POPC:CHL1=3:2. Margin and wdist are in angstroms, ion_conc in M. "
+        "Protein jobs are cloned and FF-Converter is enabled by default.",
         submit_bilayer,
         {
             "jobid": STRING, "membrane_only": BOOLEAN,
@@ -311,7 +314,8 @@ TOOLS = {
         ("source_path", "output_dir", "lipid_names"),
     ),
     "download_job": tool(
-        "Save a completed job archive. Supply the recipe's lipid names to also generate HTML and PNG previews.",
+        "Save a completed job archive in an existing absolute directory. Supply the "
+        "recipe's lipid names to also generate HTML and PNG previews.",
         download_job, {"jobid": STRING, "output_dir": STRING, "lipid_names": LIPID_NAMES},
         ("jobid", "output_dir"),
     ),
@@ -333,12 +337,25 @@ def serve():
         message_id = message["id"]
         method = message.get("method")
         params = message.get("params") or {}
+        if not isinstance(params, dict):
+            reply(message_id, error={"code": -32602, "message": "Expected an object for params"})
+            continue
         if method == "initialize":
             version = params.get("protocolVersion")
             reply(message_id, result={
                 "protocolVersion": version if version in ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "charmm-gui", "version": "0.4.2"},
+                "instructions": (
+                    "Use session_status to check login. If needed, ask the user to run the "
+                    "launcher login command in a terminal. Never request credentials in chat. "
+                    "For a preview, call prepare_membrane_preview before submission. Submit "
+                    "only when requested, retain the job ID, and check job_status until done "
+                    "and hasTarFile is true. Check the website before retrying an uncertain "
+                    "submission. Use an existing absolute output directory. Pass the original "
+                    "lipid names to download_job for HTML and PNG previews. For existing "
+                    "archives use prepare_membrane_result without submitting a job."
+                ),
+                "serverInfo": {"name": "charmm-gui", "version": "0.5.0"},
             })
         elif method == "ping":
             reply(message_id, result={})
@@ -347,10 +364,13 @@ def serve():
                 {"name": name, "description": description, "inputSchema": schema}
                 for name, (description, _, schema) in TOOLS.items()
             ]})
-        elif method == "tools/call" and params.get("name") in TOOLS:
+        elif method == "tools/call" and isinstance(params.get("name"), str) and params["name"] in TOOLS:
             _, handler, _ = TOOLS[params["name"]]
             try:
-                result = handler(**(params.get("arguments") or {}))
+                arguments = params.get("arguments", {})
+                if not isinstance(arguments, dict):
+                    raise ValueError("Tool arguments must be an object.")
+                result = handler(**arguments)
                 content = [{"type": "text", "text": json.dumps(result)}]
                 png = result.get("membrane", result).get("previews", {}).get("png")
                 if png and Path(png).stat().st_size <= 512 * 1024:
