@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "charmm-gui": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "scripts/launch.cjs",
+        "serve"
+      ],
+      "cwd": "./skills/charmm-gui"
+    }
+  }
+}

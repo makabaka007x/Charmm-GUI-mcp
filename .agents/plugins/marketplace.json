@@ -1,0 +1,20 @@
+{
+  "name": "charmm-gui-local",
+  "interface": {
+    "displayName": "CHARMM-GUI local"
+  },
+  "plugins": [
+    {
+      "name": "charmm-gui",
+      "source": {
+        "source": "local",
+        "path": "./charmm-gui"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Scientific Research"
+    }
+  ]
+}

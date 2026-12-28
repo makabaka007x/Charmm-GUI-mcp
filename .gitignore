@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.zip
+*.tgz
+*.tar.gz
+session.token
+*.dpapi
+.env
+.env.*

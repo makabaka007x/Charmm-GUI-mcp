@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>CHARMM-GUI membrane preview</title>
+<style>
+:root{color-scheme:light;--ink:#182831;--muted:#52636c;--line:#d4dfe3;--upper:#167d87;--lower:#cf6541}
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:var(--ink);font:15px system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:32px clamp(14px,4vw,42px)}
+h1{margin:0 0 5px;font-size:clamp(24px,4vw,38px);letter-spacing:-.025em}p{margin:0;color:var(--muted)}
+.summary{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 14px}
+.count{background:white;border-radius:8px;border:1px solid var(--line);padding:9px 13px;font-weight:650}
+#upper{color:var(--upper)}#lower{color:#a9462d}
+.viewer{position:relative;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+canvas{width:100%;height:clamp(330px,59vh,640px);display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas:active{cursor:grabbing}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+button{padding:6px 11px;border-radius:5px;border:1px solid #aebfc7;background:#f8fafb;color:var(--ink);font:inherit;cursor:pointer}
+button:hover{background:#e8f0f4}label{cursor:pointer}.hint{margin:10px 0;font-size:.89rem}
+#tooltip{position:absolute;pointer-events:none;display:none;padding:5px 9px;background:#192d37;color:white;border-radius:5px;white-space:nowrap;font-size:12px}
+</style>
+<main>
+<h1 id="title"></h1><p id="details"></p>
+<div class="summary" aria-label="Leaflet counts">
+  <span class="count" id="upper"></span><span class="count" id="lower"></span><span class="count" id="total"></span>
+</div>
+<div class="viewer">
+  <canvas id="membrane" tabindex="0" aria-label="Interactive orthographic membrane projection"></canvas>
+  <div id="tooltip" role="status"></div>
+  <div class="toolbar">
+    <button id="orbit" type="button">3D</button><button id="side" type="button">Side</button>
+    <button id="top" type="button">Top</button><button id="fit" type="button">Reset zoom</button>
+    <label><input id="show-upper" type="checkbox" checked> Upper leaflet</label>
+    <label><input id="show-lower" type="checkbox" checked> Lower leaflet</label>
+  </div>
+</div>
+<p class="hint">Drag or use arrow keys to rotate. Scroll to zoom. Point at a marker for its identity.</p>
+<p class="hint" id="note"></p>
+</main>
+<script type="application/json" id="membrane-data">__MEMBRANE_DATA__</script>
+<script>
+"use strict";
+const byId = (id) => document.getElementById(id);
+const data = JSON.parse(byId("membrane-data").textContent);
+const canvas = byId("membrane");
+const ctx = canvas.getContext("2d");
+const tooltip = byId("tooltip");
+const [lx, ly, lz] = data.box;
+const colors = data.colors;
+byId("title").textContent = data.title;
+byId("details").textContent = data.details;
+byId("upper").textContent = data.labels[0];
+byId("lower").textContent = data.labels[1];
+byId("total").textContent = data.labels[2];
+byId("note").textContent = data.note;
+const corners = [
+  [0,0,0],[lx,0,0],[lx,ly,0],[0,ly,0],
+  [0,0,lz],[lx,0,lz],[lx,ly,lz],[0,ly,lz],
+];
+const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+let yaw = -0.52, pitch = 0.36, zoom = 1, drag = null, drawn = [];
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+  function rotate(x,y,z) {
+    x -= lx/2; y -= ly/2; z -= lz/2;
+    const right = x*cosY-y*sinY, depth = x*sinY+y*cosY;
+    return [right, z*cosP-depth*sinP, depth*cosP+z*sinP];
+  }
+  const bounds = corners.map((corner) => rotate(...corner));
+  const span = [0,1].map((axis) => 2*Math.max(...bounds.map((corner) => Math.abs(corner[axis]))));
+  const scale = Math.min((w-38)/Math.max(span[0],0.1), (h-42)/Math.max(span[1],0.1))*zoom;
+  function project(point) {
+    return [w/2 + point[0]*scale, h/2 - point[1]*scale, point[2]];
+  }
+  const projected = bounds.map(project);
+  ctx.strokeStyle = "#a4b7c1"; ctx.lineWidth = 1.2;
+  ctx.setLineDash(data.schematic ? [6,4] : []);
+  for (const [a,b] of edges) {
+    ctx.beginPath(); ctx.moveTo(projected[a][0],projected[a][1]);
+    ctx.lineTo(projected[b][0],projected[b][1]); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const visible = [byId("show-upper").checked, byId("show-lower").checked];
+  if (data.schematic) {
+    for (const side of [0,1]) {
+      if (!visible[side]) continue;
+      const plane = (side === 0 ? [4,5,6,7] : [0,1,2,3]).map((corner) => projected[corner]);
+      ctx.fillStyle = colors[side] + "25"; ctx.strokeStyle = colors[side];
+      ctx.beginPath(); ctx.moveTo(plane[0][0],plane[0][1]);
+      for (const point of plane.slice(1)) ctx.lineTo(point[0],point[1]);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+  drawn = data.points.filter((point) => visible[point[0]]).map((point) =>
+    ({point, xy:project(rotate(point[1],point[2],point[3]))})).sort((a,b)=>a.xy[2]-b.xy[2]);
+  for (const {point,xy} of drawn) {
+    ctx.fillStyle = colors[point[0]]; ctx.strokeStyle = "#fff";
+    ctx.beginPath(); ctx.arc(xy[0],xy[1],data.schematic ? 2.8 : 5.4,0,2*Math.PI);
+    ctx.fill(); if (!data.schematic) ctx.stroke();
+  }
+}
+function orient(nextYaw, nextPitch) {
+  yaw = nextYaw; pitch = nextPitch; zoom = 1; draw();
+}
+byId("orbit").onclick = () => orient(-0.52,0.36);
+byId("side").onclick = () => orient(0,0);
+byId("top").onclick = () => orient(0,Math.PI/2);
+byId("fit").onclick = () => { zoom = 1; draw(); };
+byId("show-upper").onchange = byId("show-lower").onchange = draw;
+canvas.addEventListener("pointerdown", (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  drag = [event.clientX,event.clientY]; tooltip.style.display = "none";
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (drag) {
+    yaw += (event.clientX-drag[0])*0.01; pitch += (event.clientY-drag[1])*0.01;
+    drag = [event.clientX,event.clientY]; draw(); return;
+  }
+  const {left,top} = canvas.getBoundingClientRect();
+  const x = event.clientX-left, y = event.clientY-top;
+  const nearest = drawn.slice().reverse().find(({xy}) => Math.hypot(x-xy[0],y-xy[1]) <= 8);
+  tooltip.style.display = nearest && !data.schematic ? "block" : "none";
+  if (nearest && !data.schematic) {
+    const [side,,,,label] = nearest.point;
+    tooltip.textContent = (side === 0 ? "Upper · " : "Lower · ") + label;
+    tooltip.style.left = Math.min(x+12,canvas.clientWidth-tooltip.offsetWidth-4)+"px";
+    tooltip.style.top = Math.max(4,y-31)+"px";
+  }
+});
+canvas.addEventListener("pointerleave", () => { tooltip.style.display = "none"; });
+canvas.addEventListener("lostpointercapture", () => { drag = null; });
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault(); zoom = Math.min(5,Math.max(0.35,zoom*Math.exp(-event.deltaY*0.001))); draw();
+}, {passive:false});
+canvas.addEventListener("keydown", (event) => {
+  const change = {ArrowLeft:[-0.12,0],ArrowRight:[0.12,0],ArrowUp:[0,0.12],ArrowDown:[0,-0.12]}[event.key];
+  if (change) { event.preventDefault(); yaw+=change[0]; pitch+=change[1]; draw(); }
+});
+new ResizeObserver(draw).observe(canvas);
+draw();
+</script>
+</html>
