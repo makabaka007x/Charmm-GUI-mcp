@@ -13,6 +13,12 @@ CHARMM-GUI 是基于 CHARMM（Chemistry at Harvard Macromolecular Mechanics，�
 - 提交前显示示意膜平面。下载后自动生成交互式 HTML 和 PNG，PNG 包含侧视图、上下叶俯视图及每叶脂质数。
 - HTML 可离线打开，支持旋转、缩放、切换上下叶，以及查看单个头基的信息。
 
+## 示例：POPC 双层膜预览
+
+![POPC 双层膜侧视图及上下叶俯视图，上下叶各含 23 个脂质](docs/images/popc-bilayer-preview.png)
+
+这张 PNG 来自一次已完成的 CHARMM-GUI Quick Bilayer 建膜作业。青色上叶和橙色下叶各有 **23 个 POPC**，共 **46 个**。每个点代表一个脂质头基。
+
 ## 准备环境和登录
 
 需要 Node.js 18+、Python 3.8+ 和 CHARMM-GUI 账号。原生 Windows 使用 PowerShell，WSL 需要开启 Windows 互操作。请在 Agent 实际运行的环境里配置。

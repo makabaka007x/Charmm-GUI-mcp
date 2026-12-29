@@ -13,6 +13,12 @@ This unofficial local MCP server connects agents to the CHARMM-GUI Quick Bilayer
 - Preview schematic leaflet planes before submission. After download, generate an interactive HTML view and a PNG with the side view, two top views, and lipid counts by leaflet.
 - View the HTML offline. Rotate or zoom, toggle the upper and lower leaflets, and inspect individual headgroup markers.
 
+## Example: POPC bilayer preview
+
+![Side view and separate top views of a POPC bilayer with 23 lipids in each leaflet](docs/images/popc-bilayer-preview.png)
+
+This PNG was generated from a completed CHARMM-GUI Quick Bilayer build. The upper leaflet (teal) and lower leaflet (orange) each contain **23 POPC molecules**, for a total of **46**. Each dot marks one lipid headgroup.
+
 ## Set up and sign in
 
 Install Node.js 18+ and Python 3.8+ and have a CHARMM-GUI account ready. Use PowerShell on native Windows or a WSL terminal with Windows interop enabled. Run setup in the environment where your agent will execute.
